@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atlas — Knowledge Engine</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@300;400;500;700&family=DM+Mono:ital,wght@0,300;0,400;1,300&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300;1,400&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+  <div id="bar">
+    <div class="logo">Atlas<em>.</em></div>
+    <div class="vd"></div>
+    <div style="display:flex;gap:2px;">
+      <button class="mode-btn active" data-mode="map" onclick="setMode('map')">Map</button>
+      <button class="mode-btn" data-mode="synth" onclick="setMode('synth')">Synthesis</button>
+    </div>
+    <div class="vd"></div>
+    <span id="stat">—</span>
+  </div>
+
+  <div id="canvas">
+    <svg id="svg"></svg>
+    <div id="abst-badge">
+      <div id="abst-level"></div>
+      <div id="abst-sub"></div>
+    </div>
+    <div id="probe-status"><span id="ps-text"></span></div>
+    <div id="tip"></div>
+    <div id="focus-overlay" onclick="closeFocus(event)">
+      <div id="example-panel">
+        <div id="ex-header">
+          <div>
+            <div class="ex-concept" id="ex-concept-name">—</div>
+            <div class="ex-cluster" id="ex-concept-cluster">—</div>
+          </div>
+          <button class="ex-close" onclick="closeFocusForce()">✕</button>
+        </div>
+        <div class="ex-mode-tabs">
+          <button class="ex-tab active" onclick="switchExTab('all',this)">All</button>
+          <button class="ex-tab" onclick="switchExTab('quote',this)">Quotes</button>
+          <button class="ex-tab" onclick="switchExTab('story',this)">Stories</button>
+          <button class="ex-tab" onclick="switchExTab('claim',this)">Claims</button>
+          <button class="ex-tab" onclick="switchExTab('bridge',this)">Bridges</button>
+        </div>
+        <div id="ex-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div id="alt-strip">
+      <div class="alt-slider-wrap">
+        <span class="alt-pole hi">Abs</span>
+        <input type="range" id="alt" min="0" max="100" value="50" orient="vertical" />
+        <span class="alt-pole lo">Lit</span>
+      </div>
+      <div class="alt-info">
+        <div class="alt-name" id="alt-name">Objects</div>
+        <div class="alt-desc" id="alt-desc">Entities and concepts from the radio.</div>
+      </div>
+      <div class="alt-ticks">
+        <span class="alt-tick" onclick="setAlt(95)">Meta-themes</span>
+        <span class="alt-tick" onclick="setAlt(68)">Claims</span>
+        <span class="alt-tick active" onclick="setAlt(50)">Objects</span>
+        <span class="alt-tick" onclick="setAlt(10)">Quotes</span>
+      </div>
+    </div>
+    <div id="inspect" class="empty">
+      <div class="insp-hint">← Click a node to inspect</div>
+    </div>
+    <div id="audio-dock">
+      <div class="aud-close-row"><button class="aud-dismiss" onclick="closeAudio()">✕ dismiss</button></div>
+      <div class="aud-label">Now playing</div>
+      <div class="aud-title" id="aud-title">—</div>
+      <div class="aud-ep-line" id="aud-ep">—</div>
+      <div class="aud-row">
+        <button class="abtn">⟨⟨</button>
+        <button class="abtn play" id="play-btn" onclick="togglePlay()">▶</button>
+        <button class="abtn">⟩⟩</button>
+        <div class="prog" id="prog" onclick="seekAudio(event)">
+          <div class="prog-fill" id="prog-fill" style="width:0%"></div>
+        </div>
+        <span class="aud-time" id="aud-time">0:00</span>
+      </div>
+    </div>
+    <div id="synth-panel">
+      <div id="synth-header">
+        <span class="synth-title" id="synth-title-txt">Map Mode</span>
+        <div class="synth-mode-indicator">
+          <div class="mode-dot map" id="mode-dot"></div>
+          <span id="mode-dot-label"
+            style="font-family:'DM Mono',monospace;font-size:8px;color:var(--dimmer);letter-spacing:.08em;text-transform:uppercase;">Mind
+            Map</span>
+        </div>
+      </div>
+      <div id="conn-legend" style="display:none;">
+        <div class="leg-item">
+          <div class="leg-line" style="background:var(--exact);"></div>Exact
+        </div>
+        <div class="leg-item">
+          <div class="leg-line" style="border-top:2px dashed var(--thematic);height:0;background:none"></div>Thematic
+        </div>
+        <div class="leg-item">
+          <div class="leg-line" style="border-top:1px dotted var(--speculative);height:0;background:none;width:18px">
+          </div>Speculative
+        </div>
+      </div>
+      <div id="synth-results">
+        <div class="synth-empty" id="empty-msg">
+          <div id="map-episodes" class="map-hint collapsed" aria-live="polite">
+            <div id="map-episodes-header">
+              <strong>Recommended episodes</strong>
+              <button id="map-hide-btn" class="small">×</button>
+            </div>
+            <div id="episodes-list"> <!-- NOT AVAILABLE YET, for future reiterations -->
+              <div class="episode-empty">Loading recommendations…</div>
+            </div>
+          </div>
+
+          <audio id="episode-audio" preload="none"></audio>
+        </div>
+      </div>
+      <div id="synth-input-wrap" style="display:none;">
+        <div class="si-label">Probe an idea</div>
+        <div class="si-row">
+          <textarea id="synth-input" placeholder="Enter any idea — familiar, adjacent, or unknown…" rows="1"></textarea>
+          <button id="synth-fire" onclick="fireSynth()">↑</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+
+</html>
